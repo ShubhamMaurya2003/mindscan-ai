@@ -1,0 +1,8 @@
+{
+  "name": "MindScan AI",
+  "description": "Your multimodal, Hinglish-speaking personal AI assistant and tutor.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
