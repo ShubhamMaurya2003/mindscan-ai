@@ -18,8 +18,9 @@ const App: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   
-  // Lifted State for User Profile
+  // Lifted State for User Profile & Persona
   const [userName, setUserName] = useState<string>('User');
+  const [persona, setPersona] = useState<string>('tutor');
   
   const [tasks, setTasks] = useState<Task[]>([
       { id: '1', title: 'Physics Homework', status: 'pending', category: 'study' },
@@ -44,9 +45,12 @@ const App: React.FC = () => {
 
   // Initialize API Key & Profile
   useEffect(() => {
-      // Load Profile
+      // Load Profile & Persona
       const savedName = localStorage.getItem('mindscan_user_name');
       if (savedName) setUserName(savedName);
+
+      const savedPersona = localStorage.getItem('mindscan_persona');
+      if (savedPersona) setPersona(savedPersona);
 
       const init = async () => {
           if ((window as any).aistudio) {
@@ -87,6 +91,11 @@ const App: React.FC = () => {
              console.error("Key selection error", e);
           }
       }
+  };
+
+  const handleUpdatePersona = (newPersona: string) => {
+      setPersona(newPersona);
+      localStorage.setItem('mindscan_persona', newPersona);
   };
 
   const NavItem = ({ targetMode, icon: Icon, label }: { targetMode: AppMode, icon: any, label: string }) => (
@@ -209,6 +218,7 @@ const App: React.FC = () => {
                             messages={messages} 
                             setMessages={setMessages} 
                             onAddAudit={addAuditLog}
+                            persona={persona}
                         />
                     </div>
                 )}
@@ -218,6 +228,7 @@ const App: React.FC = () => {
                         <LiveVoiceMode 
                             onClose={() => setMode(AppMode.DASHBOARD)} 
                             userName={userName}
+                            persona={persona}
                         />
                     </div>
                 )}
@@ -236,8 +247,8 @@ const App: React.FC = () => {
                                     <h3 className="font-bold mb-4 text-green-400 text-sm uppercase tracking-wider">Context State</h3>
                                     <ul className="text-sm text-gray-400 space-y-2">
                                         <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span> Mode: Academic Focus</li>
-                                        <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span> Subject: Physics</li>
-                                        <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span> Language: Hinglish</li>
+                                        <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span> Persona: {persona.charAt(0).toUpperCase() + persona.slice(1)}</li>
+                                        <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span> Language: English</li>
                                     </ul>
                                 </div>
                             </div>
@@ -254,7 +265,11 @@ const App: React.FC = () => {
                 )}
 
                 {mode === AppMode.SETTINGS && (
-                    <Settings onUpdateProfile={(name) => setUserName(name)} />
+                    <Settings 
+                        onUpdateProfile={(name) => setUserName(name)} 
+                        currentPersona={persona}
+                        onUpdatePersona={handleUpdatePersona}
+                    />
                 )}
                 
                 {mode === AppMode.NOTIFICATIONS && <Notifications />}

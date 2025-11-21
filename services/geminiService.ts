@@ -1,5 +1,6 @@
+
 import { GoogleGenAI, Type } from "@google/genai";
-import { MINDSCAN_SYSTEM_INSTRUCTION, MODEL_TEXT_IMAGE } from "../constants";
+import { GET_SYSTEM_INSTRUCTION, MODEL_TEXT_IMAGE } from "../constants";
 import { Message, Task, FlashcardSchema, OCRSchema, OCRResult } from "../types";
 
 // Simple singleton to hold the client
@@ -41,7 +42,8 @@ const normalizeError = (error: any) => {
 export const sendChatMessage = async (
   history: Message[], 
   currentPrompt: string, 
-  currentImageBase64?: string
+  currentImageBase64?: string,
+  persona: string = 'tutor'
 ) => {
   const client = getGeminiClient();
   
@@ -77,7 +79,7 @@ export const sendChatMessage = async (
       const response = await client.models.generateContent({
         model: MODEL_TEXT_IMAGE,
         contents: contents,
-        config: { systemInstruction: MINDSCAN_SYSTEM_INSTRUCTION }
+        config: { systemInstruction: GET_SYSTEM_INSTRUCTION(persona) }
       });
       return response.text;
   } catch (error: any) {
@@ -108,11 +110,16 @@ export const analyzeImage = async (imageBase64: string): Promise<OCRResult> => {
             }
         });
 
-        return JSON.parse(response.text || "{}");
+        let text = response.text || "{}";
+        // Robust JSON cleanup
+        if (text.startsWith("```")) {
+             text = text.replace(/```json\n?/, "").replace(/```$/, "");
+        }
+        return JSON.parse(text);
     } catch (e) {
-        console.error("OCR Parse Error or Quota:", e);
-        // Return safe fallback so app doesn't crash
-        return { text: "Error reading text. Check internet or API quota.", subject: "Unknown", confidence: 0, language: "en" };
+        console.error("OCR Analysis Error:", e);
+        // Propagate error so UI can handle it, instead of silent failure
+        throw normalizeError(e);
     }
 };
 
@@ -162,7 +169,7 @@ export const generateDailySummary = async (userName: string, tasks: Task[]) => {
       
         Generate exactly 3 brief, single-sentence items:
         1. A status update regarding their tasks.
-        2. A short, smart productivity or study tip (Hinglish friendly).
+        2. A short, smart productivity or study tip in English.
         3. A simulated weather or environment status.
         `;
       

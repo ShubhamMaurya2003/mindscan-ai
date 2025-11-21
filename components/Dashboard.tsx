@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState, useCallback } from 'react';
 import { Task, AppNotification } from '../types';
 import { Clock, BookOpen, BrainCircuit, RefreshCw, Zap, ScanLine, Mic, Bell, Calendar, Plus, X } from 'lucide-react';
@@ -153,7 +154,7 @@ const Dashboard: React.FC<DashboardProps> = ({ tasks, userName, onNavigate, onAd
 
       <header className="mb-6">
         <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-purple-500">
-          Namaste, {userName}
+          Hello, {userName}
         </h1>
         <p className="text-gray-400 mt-1 text-sm">Ready to learn something new today?</p>
       </header>

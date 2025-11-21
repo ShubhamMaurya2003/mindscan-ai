@@ -1,16 +1,18 @@
+
 import React, { useState, useEffect } from 'react';
 import { User, Shield, Volume2, Bell, Smartphone, LogOut, ChevronRight, Database, Brain, Lock, FileDown, Trash2, X, Save, Check, Activity, Sparkles } from 'lucide-react';
 
 interface SettingsProps {
     onUpdateProfile?: (name: string) => void;
+    currentPersona: string;
+    onUpdatePersona: (persona: string) => void;
 }
 
-const Settings: React.FC<SettingsProps> = ({ onUpdateProfile }) => {
+const Settings: React.FC<SettingsProps> = ({ onUpdateProfile, currentPersona, onUpdatePersona }) => {
   const [activeModal, setActiveModal] = useState<'profile' | 'vault' | null>(null);
   
   const [userProfile, setUserProfile] = useState({ name: 'User', email: 'student@mindscan.ai' });
   const [vaultEnabled, setVaultEnabled] = useState(false);
-  const [persona, setPersona] = useState('tutor'); 
   const [notifs, setNotifs] = useState(true);
 
   useEffect(() => {
@@ -120,27 +122,27 @@ const Settings: React.FC<SettingsProps> = ({ onUpdateProfile }) => {
         <Section title="Brain Configuration">
             <SettingItem 
                 icon={Brain} 
-                label="Hinglish Tutor" 
+                label="English Tutor" 
                 desc="Friendly, educational, uses analogies."
                 type="select" 
-                active={persona === 'tutor'}
-                onClick={() => setPersona('tutor')}
+                active={currentPersona === 'tutor'}
+                onClick={() => onUpdatePersona('tutor')}
             />
             <SettingItem 
                 icon={Sparkles} 
                 label="Strict Professional" 
                 desc="Concise, formal, high precision."
                 type="select" 
-                active={persona === 'pro'}
-                onClick={() => setPersona('pro')}
+                active={currentPersona === 'pro'}
+                onClick={() => onUpdatePersona('pro')}
             />
              <SettingItem 
                 icon={Smartphone} 
                 label="Casual Friend" 
                 desc="Relaxed, slang-friendly, chatty."
                 type="select" 
-                active={persona === 'friend'}
-                onClick={() => setPersona('friend')}
+                active={currentPersona === 'friend'}
+                onClick={() => onUpdatePersona('friend')}
             />
         </Section>
 

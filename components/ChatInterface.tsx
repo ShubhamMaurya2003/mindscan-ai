@@ -1,3 +1,4 @@
+
 import React, { useState, useRef, useEffect } from 'react';
 import { Message, Flashcard, OCRResult } from '../types';
 import { sendChatMessage, generateFlashcards, analyzeImage } from '../services/geminiService';
@@ -9,15 +10,17 @@ interface ChatInterfaceProps {
   messages: Message[];
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   onAddAudit: (action: string, target: string) => void;
+  persona?: string;
 }
 
-const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, onAddAudit }) => {
+const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, onAddAudit, persona = 'tutor' }) => {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [ocrData, setOcrData] = useState<OCRResult | null>(null);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -28,11 +31,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, isLoading, selectedImage, ocrData]);
+  }, [messages, isLoading, selectedImage, ocrData, error]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+      setError(null);
       const file = e.target.files?.[0];
       if (!file) return;
+
+      // Validation
+      if (!file.type.startsWith('image/')) {
+          setError("Unsupported file type. Please upload an image (JPG, PNG).");
+          return;
+      }
+      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+          setError("Image file is too large (Max 10MB).");
+          return;
+      }
 
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -41,25 +55,34 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
           setSelectedImage(base64Data);
           setOcrData(null); // Reset OCR when new image loaded
       };
+      reader.onerror = () => {
+          setError("Failed to read the image file.");
+      };
       reader.readAsDataURL(file);
       // Reset input so same file can be selected again if needed
       e.target.value = '';
   };
 
   const handleCameraCapture = (base64: string) => {
+      setError(null);
       setSelectedImage(base64);
       setOcrData(null);
   };
 
   const handleScan = async () => {
       if (!selectedImage || isAnalyzing) return;
+      setError(null);
       setIsAnalyzing(true);
       try {
           const result = await analyzeImage(selectedImage);
           setOcrData(result);
           onAddAudit('scan_image', `Subject: ${result.subject}`);
-      } catch (e) {
-          console.error(e);
+      } catch (e: any) {
+          console.error("Scan Error", e);
+          let msg = "Failed to analyze image.";
+          if (e.message === "QUOTA_EXCEEDED") msg = "Quota Exceeded. Please check your billing.";
+          else if (e.message === "NETWORK_ERROR") msg = "Network Error. Please check connection.";
+          setError(msg);
       } finally {
           setIsAnalyzing(false);
       }
@@ -67,6 +90,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
 
   const executeAction = async (type: 'explain' | 'summarize' | 'flashcards' | 'save') => {
       if (!ocrData || !selectedImage) return;
+      setError(null);
       
       const promptMap = {
           explain: `Explain this ${ocrData.subject} topic to me step-by-step as a tutor.`,
@@ -98,7 +122,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
               responseText = await generateFlashcards("Create flashcards.", selectedImage);
               onAddAudit('create_flashcards', ocrData.subject);
           } else {
-              responseText = await sendChatMessage(messages, prompt, selectedImage);
+              responseText = await sendChatMessage(messages, prompt, selectedImage, persona);
               onAddAudit(type === 'save' ? 'save_memory' : 'generate_content', ocrData.subject);
           }
 
@@ -129,6 +153,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
     const textToSend = overrideInput || input;
     
     if ((!textToSend.trim() && !selectedImage) || isLoading) return;
+    setError(null);
 
     const userMsg: Message = {
       id: Date.now().toString(),
@@ -150,7 +175,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
     setIsLoading(true);
 
     try {
-      const responseText = await sendChatMessage(messages, textToSend, imageToSend || undefined);
+      const responseText = await sendChatMessage(messages, textToSend, imageToSend || undefined, persona);
       onAddAudit('chat_response', 'General Query');
       
       const aiMsg: Message = {
@@ -299,6 +324,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
       {/* Input Area */}
       <div className="p-4 bg-gray-900 border-t border-gray-800 sticky bottom-0 z-20">
         
+        {/* Error Message Banner */}
+        {error && (
+            <div className="mb-3 bg-red-900/30 border border-red-800 rounded-xl p-3 flex items-center gap-3 animate-in slide-in-from-bottom-2 shadow-lg">
+                <AlertTriangle className="text-red-400 shrink-0" size={18} />
+                <span className="text-sm text-red-200 font-medium">{error}</span>
+                <button onClick={() => setError(null)} className="ml-auto text-red-400 hover:text-red-200 p-1 rounded-md hover:bg-red-900/50 transition-colors">
+                    <X size={16} />
+                </button>
+            </div>
+        )}
+
         {/* OCR Preview Stage */}
         {selectedImage && (
             <div className="mb-3 bg-gray-800 rounded-xl p-3 border border-gray-700 shadow-xl animate-in slide-in-from-bottom-4">
@@ -312,7 +348,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
                     />
                 ) : (
                      <div className="flex items-center gap-4">
-                        <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-600">
+                        <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-600 bg-black">
                             <img src={`data:image/jpeg;base64,${selectedImage}`} className="w-full h-full object-cover" alt="preview" />
                         </div>
                         <div className="flex-1">
@@ -322,12 +358,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages, on
                         <button 
                              onClick={handleScan}
                              disabled={isAnalyzing}
-                             className="flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg transition-all shadow-lg shadow-cyan-900/20"
+                             className="flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg transition-all shadow-lg shadow-cyan-900/20 disabled:opacity-50 disabled:cursor-wait"
                         >
                              {isAnalyzing ? <Loader2 size={14} className="animate-spin" /> : <ScanEye size={14} />}
                              SCAN TEXT
                         </button>
-                        <button onClick={() => { setSelectedImage(null); setOcrData(null); }} className="p-2 hover:bg-gray-700 rounded-lg text-gray-400">
+                        <button onClick={() => { setSelectedImage(null); setOcrData(null); setError(null); }} className="p-2 hover:bg-gray-700 rounded-lg text-gray-400 transition-colors">
                             <X size={18} />
                         </button>
                      </div>
